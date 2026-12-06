@@ -106,11 +106,37 @@ def to_dict(data: TrackerData) -> dict:
 
 
 def from_dict(payload: dict) -> TrackerData:
-    """Plain dict (from JSON / browser storage) -> TrackerData."""
+    """Plain dict (from JSON / browser storage) -> TrackerData.
+
+    Numeric fields are coerced to their expected types: a browser
+    localStorage round-trip goes through JavaScript numbers, which have
+    no int/float distinction — a stored 7.0 comes back as 7 (int).
+    Without this, a float field like annual_growth_pct arrives as an
+    int and Streamlit's number_input raises StreamlitMixedNumericTypesError
+    (int value with float min/max/step).
+    """
     if not isinstance(payload, dict):
         raise ValueError("tracker payload must be a dict")
-    settings = Settings(**payload.get("settings", {}))
-    accounts = [Account(**a) for a in payload.get("accounts", [])]
+    settings_raw = payload.get("settings", {})
+    settings = Settings(**{
+        **settings_raw,
+        "target_cents": int(settings_raw.get("target_cents", DEFAULT_TARGET_CENTS)),
+        "horizon_years": int(settings_raw.get("horizon_years", DEFAULT_HORIZON_YEARS)),
+        "start_year": int(settings_raw.get("start_year", 2026)),
+        "boost_monthly_cents": int(settings_raw.get("boost_monthly_cents", 150_000)),
+        "boost_start_year": int(settings_raw.get("boost_start_year", 2030)),
+        "boost_account_id": int(settings_raw.get("boost_account_id", 3)),
+        "boost_enabled": bool(settings_raw.get("boost_enabled", False)),
+    })
+    accounts = []
+    for a in payload.get("accounts", []):
+        accounts.append(Account(
+            id=int(a["id"]),
+            name=a["name"],
+            balance_cents=int(a.get("balance_cents", 0)),
+            monthly_contrib_cents=int(a.get("monthly_contrib_cents", 0)),
+            annual_growth_pct=float(a.get("annual_growth_pct", DEFAULT_GROWTH_PCT)),
+        ))
     snapshots = [Snapshot(**s) for s in payload.get("snapshots", [])]
     return TrackerData(settings=settings, accounts=accounts,
                        snapshots=snapshots)

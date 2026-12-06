@@ -75,6 +75,20 @@ check(len(d5.snapshots) == 1, "same-day snapshot replaces, no duplicate")
 m.delete_snapshot(d5, "2026-12-05")
 check(len(d5.snapshots) == 0, "snapshot deleted")
 
+print("== browser round-trip (JS numbers have no int/float split) ==")
+d7 = m.empty_data()
+d7.accounts[0].annual_growth_pct = 7.0
+# Simulate a localStorage round-trip through JavaScript: 7.0 is stored
+# as "7" and comes back as int 7. This used to crash the growth
+# number_input with StreamlitMixedNumericTypesError (int value, float
+# min/max/step) on the next load.
+payload7 = m.to_dict(d7)
+payload7["accounts"][0]["annual_growth_pct"] = 7  # int, as JS would return
+d7b = m.from_dict(payload7)
+check(isinstance(d7b.accounts[0].annual_growth_pct, float),
+      "growth % coerced back to float after browser round-trip")
+check(d7b.accounts[0].annual_growth_pct == 7.0, "growth % still 7.0")
+
 print("== CRUD + roundtrip ==")
 d6 = m.empty_data()
 acct = m.add_account(d6, "Roth IRA", balance_cents=481_00,

@@ -211,7 +211,7 @@ for acct in data.accounts:
                         step=25.0, format="%.2f",
                         key=f"contrib_{acct.id}", on_change=_save_acct)
         st.number_input("Assumed yearly growth (%)", min_value=0.0,
-                        max_value=20.0, value=acct.annual_growth_pct,
+                        max_value=20.0, value=float(acct.annual_growth_pct),
                         step=0.5, format="%.1f",
                         key=f"growth_{acct.id}", on_change=_save_acct)
         if st.button(f"Delete {acct.name}", key=f"del_{acct.id}"):
